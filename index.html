@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lencioni Pro - Guía Interactiva</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .perspective-1000 { perspective: 1000px; }
+    </style>
+</head>
+<body class="bg-[#0F1117]">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+
+        // --- ICON HELPER ---
+        const Icon = ({ name, className, style, fill = "none" }) => {
+            useEffect(() => {
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            }, [name]);
+            return <i data-lucide={name} className={className} style={style} fill={fill}></i>;
+        };
+
+        // --- DATOS ---
+        const DISFUNCIONES = [
+            {
+                num: 1, id: "confianza", nombre: "Ausencia de Confianza", icono: "shield", color: "#EF4444", bg: "rgba(239, 68, 68, 0.1)",
+                descripcion: "Los miembros evitan mostrarse vulnerables. Sin apertura para reconocer errores, el equipo no tiene base.",
+                estrategias: [
+                    { id: "e1", titulo: "Historias Personales", desc: "Compartir algo personal no laboral para humanizar al equipo." },
+                    { id: "e2", titulo: "Modelar Vulnerabilidad", desc: "El líder admite errores primero para abrir el espacio." }
+                ]
+            },
+            {
+                num: 2, id: "conflicto", nombre: "Temor al Conflicto", icono: "message-circle", color: "#F97316", bg: "rgba(249, 115, 22, 0.1)",
+                descripcion: "Armonía artificial: nadie debate abiertamente. Los problemas reales se quedan en los pasillos.",
+                estrategias: [
+                    { id: "e3", titulo: "Abogado del Diablo", desc: "Asignar a alguien que cuestione activamente cada propuesta." },
+                    { id: "e4", titulo: "Minería de Conflictos", desc: "Extraer temas incómodos a propósito para resolverlos." }
+                ]
+            },
+            {
+                num: 3, id: "compromiso", nombre: "Falta de Compromiso", icono: "check-square", color: "#EAB308", bg: "rgba(234, 179, 8, 0.1)",
+                descripcion: "Sin debate honesto, los miembros no se apropian de las decisiones. 'Aceptan' pero no ejecutan.",
+                estrategias: [
+                    { id: "e5", titulo: "Revisión de Acuerdos", desc: "Resumir decisiones al final de cada reunión: Quién y Cuándo." },
+                    { id: "e6", titulo: "Comunicación en Cascada", desc: "Alinear lo que se dirá a otros equipos en las siguientes 24h." }
+                ]
+            },
+            {
+                num: 4, id: "responsabilidad", nombre: "Evasión de Responsabilidades", icono: "user-check", color: "#22C55E", bg: "rgba(34, 197, 94, 0.1)",
+                descripcion: "Nadie se exige mutuamente. Se espera que solo el líder llame la atención. Los estándares caen.",
+                estrategias: [
+                    { id: "e7", titulo: "Compromisos Públicos", desc: "Publicar metas de cada miembro en un tablero visible." },
+                    { id: "e8", titulo: "Revisión de Pares", desc: "Dinámicas donde los pares se dan feedback de desempeño." }
+                ]
+            },
+            {
+                num: 5, id: "resultados", nombre: "Inatención a los Resultados", icono: "target", color: "#3B82F6", bg: "rgba(59, 130, 246, 0.1)",
+                descripcion: "El ego individual supera al éxito colectivo. Se prioriza el estatus o el propio departamento.",
+                estrategias: [
+                    { id: "e9", titulo: "Marcador de Equipo", desc: "Una métrica única que define si el equipo ganó o perdió la semana." },
+                    { id: "e10", titulo: "Premios Colectivos", desc: "Incentivos basados solo en el resultado del grupo, no individual." }
+                ]
+            }
+        ];
+
+        const ESCENARIOS = [
+            {
+                id: 1, texto: "En la reunión semanal, el líder propone un cambio radical. Todos asienten en silencio, pero al salir, escuchas a dos personas quejarse de que la idea es un desastre.",
+                opciones: [
+                    { texto: "Falta de Compromiso", correcta: false },
+                    { texto: "Temor al Conflicto (Armonía Artificial)", correcta: true },
+                    { texto: "Ausencia de Confianza", correcta: false }
+                ],
+                feedback: "Exacto. Se finge acuerdo para evitar la incomodidad del debate directo."
+            },
+            {
+                id: 2, texto: "Un miembro del equipo llega tarde por tercera vez. Sus compañeros se miran molestos pero nadie le dice nada, esperando que el jefe lo sancione en privado.",
+                opciones: [
+                    { texto: "Inatención a Resultados", correcta: false },
+                    { texto: "Evasión de Responsabilidades (Accountability)", correcta: true },
+                    { texto: "Falta de Compromiso", correcta: false }
+                ],
+                feedback: "Correcto. En equipos sanos, los pares se exigen entre sí antes de recurrir al líder."
+            }
+        ];
+
+        const RadarChart = ({ data }) => {
+            const size = 200;
+            const center = size / 2;
+            const radius = size * 0.4;
+            const points = data.map((val, i) => {
+                const angle = (Math.PI * 2 * i) / data.length - Math.PI / 2;
+                const r = (val / 3) * radius;
+                return { x: center + r * Math.cos(angle), y: center + r * Math.sin(angle) };
+            });
+            const pathData = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ') + ' Z';
+            return (
+                <svg width={size} height={size} className="mx-auto">
+                    {[0.33, 0.66, 1].map((f, i) => (
+                        <circle key={i} cx={center} cy={center} r={radius * f} fill="none" stroke="#2D2D3D" strokeWidth="1" />
+                    ))}
+                    {data.map((_, i) => {
+                        const angle = (Math.PI * 2 * i) / data.length - Math.PI / 2;
+                        return <line key={i} x1={center} y1={center} x2={center + radius * Math.cos(angle)} y2={center + radius * Math.sin(angle)} stroke="#2D2D3D" />;
+                    })}
+                    <path d={pathData} fill="rgba(99, 102, 241, 0.3)" stroke="#6366F1" strokeWidth="2" />
+                    {points.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="3" fill="#6366F1" />)}
+                </svg>
+            );
+        };
+
+        function App() {
+            const [tab, setTab] = useState("inicio");
+            const [activeDisfuncion, setActiveDisfuncion] = useState(null);
+            const [planAccion, setPlanAccion] = useState([]);
+            const [respuestasQuiz, setRespuestasQuiz] = useState({});
+            const [escenarioActual, setEscenarioActual] = useState(0);
+            const [feedbackEscenario, setFeedbackEscenario] = useState(null);
+
+            const togglePlan = (estrategia) => {
+                if (planAccion.find(p => p.id === estrategia.id)) {
+                    setPlanAccion(planAccion.filter(p => p.id !== estrategia.id));
+                } else {
+                    setPlanAccion([...planAccion, estrategia]);
+                }
+            };
+
+            const scoreQuiz = useMemo(() => {
+                const scores = Array(5).fill(0);
+                const counts = Array(5).fill(0);
+                Object.entries(respuestasQuiz).forEach(([idx, val]) => {
+                    const dIdx = Math.floor(idx / 2);
+                    scores[dIdx] += val;
+                    counts[dIdx]++;
+                });
+                return scores.map((s, i) => counts[i] > 0 ? s / counts[i] : 1);
+            }, [respuestasQuiz]);
+
+            return (
+                <div className="min-h-screen text-slate-200">
+                    {/* Navigation Desktop */}
+                    <nav className="fixed top-0 left-0 h-full w-20 md:w-64 bg-[#161922] border-r border-white/5 flex flex-col z-50 hidden md:flex">
+                        <div className="p-6 mb-4 flex items-center gap-3 text-indigo-400 font-bold text-xl">
+                            <Icon name="zap" className="w-6 h-6" fill="currentColor" />
+                            <span className="text-slate-100">Lencioni Pro</span>
+                        </div>
+                        <div className="flex-1 space-y-2 px-3">
+                            {[
+                                { id: "inicio", icon: "book-open", label: "Aprender" },
+                                { id: "taller", icon: "play", label: "Workshop" },
+                                { id: "diagnostico", icon: "clipboard-list", label: "Diagnóstico" },
+                                { id: "plan", icon: "award", label: "Mi Plan", count: planAccion.length },
+                            ].map(item => (
+                                <button key={item.id} onClick={() => setTab(item.id)} className={`w-full flex items-center gap-4 p-3 rounded-xl transition-all ${tab === item.id ? "bg-indigo-600 text-white" : "text-slate-400 hover:bg-white/5"}`}>
+                                    <Icon name={item.icon} className="w-5 h-5" />
+                                    <span className="font-medium text-left flex-1">{item.label}</span>
+                                    {item.count > 0 && <span className="bg-white/20 text-[10px] px-2 py-0.5 rounded-full">{item.count}</span>}
+                                </button>
+                            ))}
+                        </div>
+                    </nav>
+
+                    {/* Main Content */}
+                    <main className="md:pl-64 pb-24 md:pb-12 min-h-screen">
+                        <div className="max-w-4xl mx-auto p-6 md:p-12">
+                            {tab === "inicio" && (
+                                <div className="animate-in fade-in duration-500">
+                                    <header className="mb-12">
+                                        <h1 className="text-3xl md:text-4xl font-bold text-white mb-4 leading-tight">El Modelo de las 5 Disfunciones</h1>
+                                        <p className="text-slate-400 text-lg">Explora la pirámide de Patrick Lencioni y construye equipos de alto rendimiento.</p>
+                                    </header>
+                                    <div className="grid lg:grid-cols-2 gap-12">
+                                        <div className="flex flex-col-reverse gap-2">
+                                            {DISFUNCIONES.map((d, i) => (
+                                                <button key={d.id} onClick={() => setActiveDisfuncion(d)} 
+                                                    className={`relative h-16 transition-all duration-300 rounded-lg flex items-center justify-center gap-3 group ${activeDisfuncion?.id === d.id ? "scale-105 shadow-xl z-10" : "opacity-80"}`}
+                                                    style={{ width: `${100 - (4 - i) * 10}%`, margin: '0 auto', backgroundColor: d.color }}>
+                                                    <span className="font-bold text-white flex items-center gap-2">
+                                                        <Icon name={d.icono} className="w-5 h-5" /> {d.nombre}
+                                                    </span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <div className="bg-[#161922] border border-white/5 rounded-2xl p-6 h-fit">
+                                            {activeDisfuncion ? (
+                                                <div className="animate-in fade-in zoom-in-95 duration-300">
+                                                    <div className="flex items-center gap-4 mb-4">
+                                                        <div className="p-3 rounded-xl" style={{ background: activeDisfuncion.bg, color: activeDisfuncion.color }}>
+                                                            <Icon name={activeDisfuncion.icono} className="w-6 h-6" />
+                                                        </div>
+                                                        <h2 className="text-2xl font-bold text-white">{activeDisfuncion.nombre}</h2>
+                                                    </div>
+                                                    <p className="text-slate-400 mb-6 italic leading-relaxed">"{activeDisfuncion.descripcion}"</p>
+                                                    <div className="space-y-3">
+                                                        {activeDisfuncion.estrategias.map(est => (
+                                                            <div key={est.id} className="p-4 bg-white/5 rounded-xl border border-white/5">
+                                                                <div className="font-semibold text-slate-200 mb-1">{est.titulo}</div>
+                                                                <div className="text-sm text-slate-400 mb-3">{est.desc}</div>
+                                                                <button onClick={() => togglePlan(est)} className={`text-xs font-bold py-1.5 px-3 rounded-lg ${planAccion.find(p => p.id === est.id) ? "bg-indigo-500 text-white" : "bg-white/10 text-indigo-300"}`}>
+                                                                    {planAccion.find(p => p.id === est.id) ? "✓ En mi plan" : "+ Añadir"}
+                                                                </button>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            ) : <p className="text-center text-slate-500 py-12">Toca un nivel de la pirámide</p>}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {tab === "taller" && (
+                                <div className="animate-in slide-in-from-right-4 duration-500">
+                                    <h1 className="text-3xl font-bold text-white mb-8">Workshop: Ojo Clínico</h1>
+                                    <div className="bg-[#161922] border border-white/5 rounded-3xl p-8 relative">
+                                        <span className="inline-block px-3 py-1 bg-indigo-500/10 text-indigo-400 text-xs font-bold rounded-full mb-6 uppercase">CASO #{escenarioActual + 1}</span>
+                                        <h2 className="text-xl md:text-2xl text-white font-medium mb-10 leading-relaxed italic">"{ESCENARIOS[escenarioActual].texto}"</h2>
+                                        <div className="space-y-4">
+                                            {ESCENARIOS[escenarioActual].opciones.map((opc, i) => (
+                                                <button key={i} disabled={feedbackEscenario !== null} onClick={() => setFeedbackEscenario(opc.correcta ? "success" : "error")}
+                                                    className={`w-full text-left p-5 rounded-2xl border transition-all ${feedbackEscenario === null ? "bg-white/5 border-white/5" : opc.correcta ? "bg-green-500/20 border-green-500/50 text-green-400" : "bg-red-500/10 border-red-500/20 opacity-50"}`}>
+                                                    <span className="font-semibold">{opc.texto}</span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                        {feedbackEscenario && (
+                                            <div className="mt-8">
+                                                <div className={`p-5 rounded-2xl mb-6 ${feedbackEscenario === 'success' ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
+                                                    {feedbackEscenario === 'success' ? ESCENARIOS[escenarioActual].feedback : "Intenta analizar la causa raíz del comportamiento."}
+                                                </div>
+                                                <button onClick={() => { setEscenarioActual((escenarioActual + 1) % ESCENARIOS.length); setFeedbackEscenario(null); }} className="bg-indigo-600 text-white font-bold py-3 px-8 rounded-xl">Siguiente Caso</button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+
+                            {tab === "diagnostico" && (
+                                <div className="grid md:grid-cols-3 gap-8">
+                                    <div className="md:col-span-2 space-y-6">
+                                        <h1 className="text-3xl font-bold text-white">Diagnóstico de Equipo</h1>
+                                        {[
+                                            "Los miembros admiten errores rápidamente.",
+                                            "Las reuniones son interesantes y se debaten ideas.",
+                                            "Salimos de reuniones sabiendo qué se decidió.",
+                                            "Nos exigimos mutuamente el cumplimiento de plazos.",
+                                            "El éxito del equipo está por encima del ego personal."
+                                        ].map((preg, i) => (
+                                            <div key={i} className="bg-[#161922] p-6 rounded-2xl border border-white/5">
+                                                <p className="mb-4 font-medium">{i + 1}. {preg}</p>
+                                                <div className="flex gap-2">
+                                                    {[1, 2, 3].map(v => (
+                                                        <button key={v} onClick={() => setRespuestasQuiz({ ...respuestasQuiz, [i]: v })}
+                                                            className={`flex-1 py-2 rounded-lg text-sm font-bold ${respuestasQuiz[i] === v ? "bg-indigo-600 text-white" : "bg-white/5 text-slate-500"}`}>
+                                                            {v === 1 ? "Rara vez" : v === 2 ? "A veces" : "Siempre"}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div className="bg-indigo-600/20 border border-indigo-500/30 rounded-3xl p-6 h-fit sticky top-12">
+                                        <h2 className="font-bold mb-4 text-center">Salud del Equipo</h2>
+                                        <RadarChart data={scoreQuiz} />
+                                        <p className="text-xs text-center mt-6 text-indigo-300 italic">Los resultados se actualizan en tiempo real mientras respondes.</p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {tab === "plan" && (
+                                <div>
+                                    <h1 className="text-3xl font-bold text-white mb-8">Mi Hoja de Ruta</h1>
+                                    {planAccion.length === 0 ? (
+                                        <div className="text-center py-20 bg-white/5 rounded-3xl border border-dashed border-white/10">
+                                            <p className="text-slate-500 mb-6 text-lg">Aún no has seleccionado estrategias.</p>
+                                            <button onClick={() => setTab("inicio")} className="bg-indigo-600 text-white px-8 py-3 rounded-xl font-bold">Ver Estrategias</button>
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-4">
+                                            {planAccion.map(item => (
+                                                <div key={item.id} className="p-6 bg-[#161922] rounded-2xl border border-white/5 flex gap-4">
+                                                    <div className="flex-1">
+                                                        <h3 className="font-bold text-xl text-white mb-1">{item.titulo}</h3>
+                                                        <p className="text-slate-400">{item.desc}</p>
+                                                    </div>
+                                                    <button onClick={() => togglePlan(item)} className="text-red-400"><Icon name="trash-2" className="w-5 h-5" /></button>
+                                                </div>
+                                            ))}
+                                            <div className="p-8 bg-indigo-600 rounded-3xl text-white mt-12">
+                                                <h2 className="text-2xl font-bold mb-2">¡Todo listo para empezar!</h2>
+                                                <p className="opacity-90 leading-relaxed">Presenta este plan a tu equipo y elijan una sola estrategia para los próximos 15 días.</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </main>
+
+                    {/* Mobile Nav */}
+                    <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#161922] border-t border-white/5 p-4 flex justify-around items-center z-50">
+                        {["inicio", "taller", "diagnostico", "plan"].map(id => (
+                            <button key={id} onClick={() => setTab(id)} className={`p-3 rounded-xl ${tab === id ? "bg-indigo-600 text-white" : "text-slate-500"}`}>
+                                <Icon name={id === 'inicio' ? 'book-open' : id === 'taller' ? 'play' : id === 'diagnostico' ? 'clipboard-list' : 'award'} className="w-6 h-6" />
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
